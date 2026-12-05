@@ -16,7 +16,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <new>
 
 #include "daisysp/dsp.h"
 #include "daisysp/delayline.h"
@@ -25,19 +24,12 @@
 #include "chompi/DJFilter.h"
 #include "airwindows/galactic.h"
 
-extern "C" {
-typedef struct
-{
-    void *(*create)(const char *data_dir);
-    void (*destroy)(void *inst);
-    void (*midi)(void *inst, const uint8_t *msg, int len);
-    void (*set_param)(void *inst, const char *key, const char *val);
-    int (*get_param)(void *inst, const char *key, char *buf, int buf_len);
-    void (*render)(void *inst, int16_t *out_lr, int frames);
-    void (*process)(void *inst, const int16_t *in_lr, int16_t *out_lr, int frames);
-} mpc_engine_t;
-const mpc_engine_t *mpc_engine(void);
-}
+#include "mpc_plugin.h"
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
 
 using namespace daisysp;
 
@@ -234,23 +226,6 @@ enum {
     P_PANIC,                                                                    // momentary kill: any tap flushes all tails
     P_COUNT
 };
-const char *const kKeys[P_COUNT] = {
-    "time", "feedback", "delay", "fbfilter", "fbreso", "sat", "sync",
-    "size", "reverb", "drive", "warble", "degrade", "duck", "mix",
-    "noise", "noisefilt", "noisemod", "crackle", "phzrate", "phzdepth",
-    "damp", "hipass", "drift", "width",
-    "time2", "feedback2", "tone2", "delay2", "sync2", "width2", "flanger", "panic"};
-// time is in ms (Free = that delay time; Sync = the knob picks the note division).
-// feedback goes to 120 (100+ = self-oscillation); delay = echo send level; sat = tape saturation on repeats.
-// noise = one filtered noise bed (noisefilt = dark..bright tone, noisemod = movement); crackle = vinyl pops;
-// phz* = phaser rate/depth. damp = reverb damping (Galactic lowpass); hipass = HP on the reverb return.
-// drift = reverb vibrato depth (Galactic's built-in chorus, exposed; default 40 = the old fixed lush gC=0.4).
-// width/width2 = per-delay ping-pong stereo width (0 = mono .. 100 = full, + a small Haas offset for extra width).
-// Delay B differs from A: tone2 = one bipolar LP/HP tilt (no resonance) instead of A's DJ filter + resonance.
-// delay2 (B level) defaults 0 = off, so adding the second line doesn't change existing single-delay patches.
-const float kDefaults[P_COUNT] = {1000.f, 45.f, 75.f, 0.f, 20.f, 0.f, 1.f, 55.f, 30.f, 20.f, 15.f, 0.f, 0.f, 50.f, 0.f, 50.f, 30.f, 0.f, 30.f, 0.f, 20.f, 0.f, 40.f, 100.f, 500.f, 35.f, 0.f, 0.f, 1.f, 100.f, 0.f, 0.f};
-const float kMin[P_COUNT]      = {10.f, 0.f, 0.f, -100.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 10.f, 0.f, -100.f, 0.f, 0.f, 0.f, 0.f, 0.f};
-const float kMax[P_COUNT]      = {2000.f, 120.f, 100.f, 100.f, 100.f, 100.f, 1.f, 100.f, 100.f, 100.f, 100.f, 100.f, 100.f, 100.f, 100.f, 100.f, 100.f, 100.f, 100.f, 100.f, 100.f, 100.f, 100.f, 100.f, 2000.f, 120.f, 100.f, 100.f, 1.f, 100.f, 100.f, 1.f};
 
 struct DubStation
 {
@@ -333,25 +308,17 @@ struct DubStation
 
     // delay length in frames for a given delay time in ms (clamped to the buffer)
     float MsToFrames(float ms) const { return fclamp(ms * 0.001f * kSampleRate, kMinDelayTime, (float)kMaxDelayTime); }
-    // Sync: map the knob's raw ms range evenly onto the 7 divisions (predictable, nudge-able);
-    // the knob position itself stays the raw value, so it never snaps/springs back.
-    int SyncDivIndexFor(float timeVal) const
-    {
-        const float n = (timeVal - 10.f) / 1990.f;
-        int         d = (int)(n * 7.f);
-        return d < 0 ? 0 : d > 6 ? 6 : d;
-    }
-    int SyncDivIndex() const { return SyncDivIndexFor(p[P_TIME]); }
+    int div_a_ = 3, div_b_ = 1; // Sync mode: note division index into kDivBeats (set by the plugin from its choice params)
     float DivMs(int d) const { return kDivBeats[d] * 60000.f / (bpm > 1.f ? bpm : 120.f); }
 
     void Apply()
     {
         if(p[P_SYNC] >= .5f)
-            dly_time_target_ = MsToFrames(DivMs(SyncDivIndexFor(p[P_TIME]))); // TIME knob picks the division
+            dly_time_target_ = MsToFrames(DivMs(div_a_));
         else
             dly_time_target_ = MsToFrames(p[P_TIME]);
         if(p[P_SYNC2] >= .5f)
-            dly_time2_target_ = MsToFrames(DivMs(SyncDivIndexFor(p[P_TIME2])));
+            dly_time2_target_ = MsToFrames(DivMs(div_b_));
         else
             dly_time2_target_ = MsToFrames(p[P_TIME2]);
 
@@ -496,9 +463,13 @@ struct DubStation
         rev_hp_l_ = rev_hp_r_ = 0.f;
         noise_gust_ = 0.f;
 
-        for(int i = 0; i < P_COUNT; i++)
-            p[i] = kDefaults[i];
-        Apply();
+        return true;
+    }
+
+    // Jump every smoothed value to its target (call after the first Apply, so a restored project starts at its
+    // saved settings instead of gliding there from defaults).
+    void Snap()
+    {
         sat_         = sat_target_;
         regen_       = regen_target_;
         regen2_      = regen2_target_;
@@ -515,7 +486,6 @@ struct DubStation
         rev_send_    = rev_send_target_;
         phz_mix_     = phz_mix_target_;
         flanger_     = flanger_target_;
-        return true;
     }
 
     // PANIC: silence every tail/feedback right now (delay buffers, reverb network, mod + filter states).
@@ -742,230 +712,207 @@ struct DubStation
     }
 };
 
-inline int16_t ToInt16(float f)
-{
-    if(!(f == f))
-        return 0;
-    f *= 32768.f;
-    return f >= 32767.f ? 32767 : f <= -32768.f ? -32768 : (int16_t)lrintf(f);
-}
 
-int KeyIndex(const char *key)
-{
-    for(int i = 0; i < P_COUNT; i++)
-        if(!strcmp(key, kKeys[i]))
-            return i;
-    return -1;
-}
-
-void *dc_create(const char *)
-{
-    void *mem = calloc(1, sizeof(DubStation));
-    if(!mem)
-        return NULL;
-    DubStation *t = new(mem) DubStation;
-    if(!t->Init())
-    {
-        free(mem);
-        return NULL;
-    }
-    return t;
-}
-
-void dc_destroy(void *inst)
-{
-    DubStation *t = (DubStation *)inst;
-    if(!t)
-        return;
-    free(t->del_mem);
-    free(t->del2_mem);
-    free(t);
-}
-
-void dc_midi(void *, const uint8_t *, int) {}
-
-void SetValue(DubStation *t, int i, float v)
-{
-    if(!(v == v))
-        return;
-    t->p[i] = v < kMin[i] ? kMin[i] : v > kMax[i] ? kMax[i] : v;
-}
-
-void RestoreState(DubStation *t, const char *s)
-{
-    while(*s)
-    {
-        while(*s == ' ')
-            s++;
-        const char *eq = strchr(s, '=');
-        if(!eq)
-            break;
-        for(int i = 0; i < P_COUNT; i++)
-            if(strlen(kKeys[i]) == (size_t)(eq - s) && !strncmp(s, kKeys[i], eq - s))
-                SetValue(t, i, (float)atof(eq + 1));
-        s = eq + 1;
-        while(*s && *s != ' ')
-            s++;
-    }
-}
-
-void dc_set_param(void *inst, const char *key, const char *val)
-{
-    DubStation *t = (DubStation *)inst;
-    if(!val)
-        return;
-    if(!strcmp(key, "state"))
-    {
-        RestoreState(t, val);
-        t->Apply();
-        return;
-    }
-    if(!strcmp(key, "lfo_bpm"))
-    {
-        const float b = (float)atof(val);
-        if(b > 1.f)
-            t->bpm = b;
-        t->Apply();
-        return;
-    }
-    const int i = KeyIndex(key);
-    if(i < 0)
-        return;
-    SetValue(t, i, (float)atof(val));
-    if(i == P_PANIC)   // any tap of the Panic toggle requests a flush; the audio thread does it (debounced)
-    {
-        // Force the toggle "on" and drive a fixed ~400 ms flash from the engine (mpc_engine_changed reports it
-        // back off), so a tap always blinks for the same time regardless of hold or a double-tap, instead of
-        // latching or racing MPC's own toggle gesture.
-        t->p[P_PANIC]        = 1.f;
-        t->panic_flash_frames_ = (int)(0.3f * kSampleRate);
-        t->panic_changed_    = 1;   // tell the host it's on now
-        t->flush_pending_    = 1;
-    }
-    t->Apply();
-}
-
-int dc_get_param(void *inst, const char *key, char *buf, int buf_len)
-{
-    DubStation *t = (DubStation *)inst;
-    if(!strcmp(key, "state"))
-    {
-        int len = 0;
-        for(int k = 0; k < P_COUNT && len < buf_len; k++)
-            len += snprintf(buf + len, buf_len - len, "%s%s=%g", k ? " " : "", kKeys[k], t->p[k]);
-        return len < buf_len ? len : 0;
-    }
-    const int i = KeyIndex(key);
-    if(i < 0)
-        return 0;
-    if(i == P_SYNC || i == P_SYNC2)
-        return snprintf(buf, buf_len, "%d", t->p[i] >= .5f ? 1 : 0);
-    if(i == P_TIME || i == P_TIME2)
-    {
-        // "<rawValue>\x1f<text>": the wrapper takes the leading raw ms for the knob position (so the
-        // knob never springs back), and shows only <text>. In Sync that text is the chosen division.
-        const int syncIdx = (i == P_TIME) ? P_SYNC : P_SYNC2;
-        if(t->p[syncIdx] >= .5f)
-        {
-            const int d = t->SyncDivIndexFor(t->p[i]);
-            return snprintf(buf, buf_len, "%d\x1f%s (%d ms)", (int)(t->p[i] + 0.5f), kDivLabels[d],
-                            (int)(t->DivMs(d) + 0.5f));
-        }
-        return snprintf(buf, buf_len, "%d ms", (int)(t->p[i] + 0.5f));
-    }
-    if(i == P_FBFILTER)
-    {
-        // Delay A DJ filter, shown like B's tone: "<raw>\x1f<text>" keeps the knob position, text shows the
-        // LP/HP corner. Mirror DJFilter::SetControl so the readout matches what the filter actually does;
-        // corner Hz from the one-pole coeff g via fc = -(fs/2pi)*ln(1-g).
-        const int   raw  = (int)lroundf(t->p[P_FBFILTER]);
-        const float ctrl = 0.5f + (t->p[P_FBFILTER] * .01f) * 0.35f; // [0.15, 0.85]
-        float glp = .01f + ctrl * 2.f;  if(glp > .90f) glp = .90f; if(glp < 0.f) glp = 0.f; glp = glp * glp * glp;
-        float ghp = ctrl * 1.9f - 1.f;  if(ghp > 1.f)  ghp = 1.f;  if(ghp < 0.f) ghp = 0.f; ghp = ghp * ghp * ghp;
-        if(ghp > 1e-4f)
-        {
-            const float fc = -(kSampleRate / 6.2831853f) * logf(1.f - ghp);
-            if(fc >= 1000.f)
-                return snprintf(buf, buf_len, "%d\x1fHP %.1f kHz", raw, (double)(fc / 1000.f));
-            return snprintf(buf, buf_len, "%d\x1fHP %d Hz", raw, (int)(fc + 0.5f));
-        }
-        if(glp < .728f) // .729 = wide open; below that the LP is actually closing
-        {
-            const int fc = (int)(-(kSampleRate / 6.2831853f) * logf(1.f - glp) + 0.5f);
-            return snprintf(buf, buf_len, "%d\x1fLP %d Hz", raw, fc);
-        }
-        return snprintf(buf, buf_len, "%d\x1f" "Flat", raw);
-    }
-    if(i == P_TONE2)
-    {
-        // "<raw>\x1f<text>": raw value keeps the knob position; text shows the LP/HP cutoff (or Flat).
-        const float tv  = t->p[P_TONE2] * .01f;
-        const int   raw = (int)lroundf(t->p[P_TONE2]);
-        if(tv < -0.02f)
-        {
-            const int fc = (int)(12000.f * powf(100.f / 12000.f, -tv) + 0.5f);
-            return snprintf(buf, buf_len, "%d\x1fLP %d Hz", raw, fc);
-        }
-        if(tv > 0.02f)
-        {
-            const float fc = 20.f * powf(500.f, tv);
-            if(fc >= 1000.f)
-                return snprintf(buf, buf_len, "%d\x1fHP %.1f kHz", raw, (double)(fc / 1000.f));
-            return snprintf(buf, buf_len, "%d\x1fHP %d Hz", raw, (int)(fc + 0.5f));
-        }
-        return snprintf(buf, buf_len, "%d\x1f" "Flat", raw);
-    }
-    return snprintf(buf, buf_len, "%g", t->p[i]);
-}
-
-void dc_render(void *, int16_t *out_lr, int frames)
-{
-    memset(out_lr, 0, sizeof(int16_t) * 2 * frames);
-}
-
-void dc_process(void *inst, const int16_t *in_lr, int16_t *out_lr, int frames)
-{
-    DubStation *t = (DubStation *)inst;
-    float       l[128], r[128];
-    while(frames > 0)
-    {
-        const int n = frames > 128 ? 128 : frames;
-        for(int i = 0; i < n; i++)
-        {
-            l[i] = in_lr[2 * i] * (1.f / 32768.f);
-            r[i] = in_lr[2 * i + 1] * (1.f / 32768.f);
-        }
-        t->ApplyFx(l, r, n);
-        for(int i = 0; i < n; i++)
-        {
-            out_lr[2 * i]     = ToInt16(l[i]);
-            out_lr[2 * i + 1] = ToInt16(r[i]);
-        }
-        in_lr += 2 * n;
-        out_lr += 2 * n;
-        frames -= n;
-    }
-}
-
-const mpc_engine_t kEngine = {dc_create, dc_destroy, dc_midi, dc_set_param, dc_get_param, dc_render, dc_process};
 } // namespace
 
-extern "C" const mpc_engine_t *mpc_engine(void)
+// ---------------------------------------------------------------------------------------------------
+// MPC Plugin SDK adapter. The engine above keeps its parameters as plain values in p[]; this class
+// declares them (ids, ranges, defaults), copies them into the engine once per block and runs it.
+// ---------------------------------------------------------------------------------------------------
+class DubStationPlugin : public mpc::Plugin
 {
-    return &kEngine;
-}
-
-// The wrapper polls this for parameters the engine moved by itself. We use it only for the PANIC flash:
-// the tap sets the toggle on and arms a timer; when it ends ApplyFx drops it back off and flags it here, so
-// the host turns the on-screen toggle back off on its own (one flagged key per call, 0 when nothing changed).
-extern "C" int mpc_engine_changed(void *inst, char *key, int len)
-{
-    DubStation *t = (DubStation *)inst;
-    if(t->panic_changed_)
+public:
+    // Order and ids are frozen from here on; append new parameters at the end only.
+    enum Params
     {
-        t->panic_changed_ = 0;
-        snprintf(key, (size_t)len, "panic");
-        return 1;
+        kTimeA, kDivA, kSyncA, kFeedbackA, kFilterA, kResoA, kWidthA, kLevelA,
+        kTimeB, kDivB, kSyncB, kFeedbackB, kFilterB, kFlanger, kWidthB, kLevelB,
+        kSat, kDuck, kMix, kPanic,
+        kSize, kReverb, kDamp, kHipass, kDrift, kDrive, kWarble, kDegrade,
+        kNoise, kNoiseTone, kNoiseMotion, kCrackle, kPhzRate, kPhzDepth,
+        kNumParams
+    };
+
+    static mpc::PluginInfo makeInfo()
+    {
+        mpc::PluginInfo i;
+        i.name = "Dub Station";
+        i.vendor = "nachtaktiv303";
+        i.uniqueId = MPC_FOURCC('D', 'b', 'S', 't');   // == "uid" in plugin.json
+        i.version = 1100;
+        i.isInstrument = false;
+        i.numInputs = 2;
+        i.numOutputs = 2;
+        i.tailSamples = 0;   // unknown: feedback goes past 100% and the reverb is huge
+        return i;
     }
-    return 0;
-}
+
+    DubStationPlugin() : mpc::Plugin(makeInfo())
+    {
+        using namespace mpc;
+        const std::vector<std::string> divs = {"1/16", "1/8", "1/8.", "1/4", "1/4.", "1/2", "1"};
+        addParam(logParam   ("timeA",     "Time A",       10.0f, 2000.0f, 1000.0f, "ms", 0));
+        addParam(choiceParam("divA",      "Division A",   divs, 3));
+        addParam(choiceParam("syncA",     "Sync A",       {"Free", "Sync"}, 1));
+        addParam(floatParam ("feedbackA", "Feedback A",   0.0f, 120.0f, 45.0f, "%", 0));
+        addParam(floatParam ("fbfilter",  "Filter A",  -100.0f, 100.0f,  0.0f, "", 0));
+        addParam(floatParam ("fbreso",    "Resonance",    0.0f, 100.0f, 20.0f, "%", 0));
+        addParam(floatParam ("widthA",    "Width A",      0.0f, 100.0f, 100.0f, "%", 0));
+        addParam(floatParam ("delayA",    "Level A",      0.0f, 100.0f, 75.0f, "%", 0));
+        addParam(logParam   ("timeB",     "Time B",       10.0f, 2000.0f, 500.0f, "ms", 0));
+        addParam(choiceParam("divB",      "Division B",   divs, 1));
+        addParam(choiceParam("syncB",     "Sync B",       {"Free", "Sync"}, 1));
+        addParam(floatParam ("feedbackB", "Feedback B",   0.0f, 120.0f, 35.0f, "%", 0));
+        addParam(floatParam ("tone2",     "Filter B",  -100.0f, 100.0f,  0.0f, "", 0));
+        addParam(floatParam ("flanger",   "Flanger",      0.0f, 100.0f,  0.0f, "%", 0));
+        addParam(floatParam ("widthB",    "Width B",      0.0f, 100.0f, 100.0f, "%", 0));
+        addParam(floatParam ("delayB",    "Level B",      0.0f, 100.0f,  0.0f, "%", 0));
+        addParam(floatParam ("sat",       "Saturation",   0.0f, 100.0f,  0.0f, "%", 0));
+        addParam(floatParam ("duck",      "Ducking",      0.0f, 100.0f,  0.0f, "%", 0));
+        addParam(floatParam ("mix",       "Mix",          0.0f, 100.0f, 50.0f, "%", 0));
+        addParam(choiceParam("panic",     "Panic",        {"Off", "On"}, 0));
+        addParam(floatParam ("size",      "Size",         0.0f, 100.0f, 55.0f, "%", 0));
+        addParam(floatParam ("reverb",    "Amount",       0.0f, 100.0f, 30.0f, "%", 0));
+        addParam(floatParam ("damp",      "Damp",         0.0f, 100.0f, 20.0f, "%", 0));
+        addParam(floatParam ("hipass",    "Hi-Pass",      0.0f, 100.0f,  0.0f, "%", 0));
+        addParam(floatParam ("drift",     "Drift",        0.0f, 100.0f, 40.0f, "%", 0));
+        addParam(floatParam ("drive",     "Drive",        0.0f, 100.0f, 20.0f, "%", 0));
+        addParam(floatParam ("warble",    "Warble",       0.0f, 100.0f, 15.0f, "%", 0));
+        addParam(floatParam ("degrade",   "Degrade",      0.0f, 100.0f,  0.0f, "%", 0));
+        addParam(floatParam ("noise",     "Noise",        0.0f, 100.0f,  0.0f, "%", 0));
+        addParam(floatParam ("noisefilt", "Noise Tone",   0.0f, 100.0f, 50.0f, "%", 0));
+        addParam(floatParam ("noisemod",  "Noise Motion", 0.0f, 100.0f, 30.0f, "%", 0));
+        addParam(floatParam ("crackle",   "Crackle",      0.0f, 100.0f,  0.0f, "%", 0));
+        addParam(floatParam ("phzrate",   "Phaser Rate",  0.0f, 100.0f, 30.0f, "%", 0));
+        addParam(floatParam ("phzdepth",  "Phaser Depth", 0.0f, 100.0f,  0.0f, "%", 0));
+        if (numParams() != kNumParams) mpc::log("DubStation: parameter count mismatch");
+    }
+
+    ~DubStationPlugin() override { destroyEngine(); }
+
+    void prepare(double /*sampleRate*/, int /*maxBlockSize*/) override
+    {
+        destroyEngine();               // the DSP is fixed at 44.1 kHz, the MPC's only rate
+        engine_ = new DubStation();
+        if (!engine_->Init()) { delete engine_; engine_ = nullptr; return; }
+        panicLast_ = getBool(kPanic);  // a toggle restored as "On" from a project must not flush on load
+        pushParams(120.0, true);
+        engine_->Snap();
+    }
+
+    void reset() override
+    {
+        panicLast_ = getBool(kPanic);
+    }
+
+    void process(mpc::ProcessContext& ctx) override
+    {
+        const float* inL = ctx.inputs[0];
+        const float* inR = ctx.numInputs > 1 ? ctx.inputs[1] : ctx.inputs[0];
+        float* outL = ctx.outputs[0];
+        float* outR = ctx.numOutputs > 1 ? ctx.outputs[1] : ctx.outputs[0];
+
+        if (!engine_)   // allocation failed: pass the input through
+        {
+            if (outL != inL) std::memcpy(outL, inL, sizeof(float) * (size_t)ctx.numFrames);
+            if (outR != inR) std::memcpy(outR, inR, sizeof(float) * (size_t)ctx.numFrames);
+            return;
+        }
+
+        pushParams(ctx.transport.bpm, false);
+
+        float l[128], r[128];
+        for (int pos = 0; pos < ctx.numFrames; pos += 128)
+        {
+            const int n = ctx.numFrames - pos < 128 ? ctx.numFrames - pos : 128;
+            for (int i = 0; i < n; ++i) { l[i] = inL[pos + i]; r[i] = inR[pos + i]; }
+            engine_->ApplyFx(l, r, (size_t)n);
+            for (int i = 0; i < n; ++i)
+            {
+                outL[pos + i] = std::isfinite(l[i]) ? l[i] : 0.0f;
+                outR[pos + i] = std::isfinite(r[i]) ? r[i] : 0.0f;
+            }
+        }
+    }
+
+    // Value text for the two bipolar filters: the corner frequency instead of a bare number.
+    bool formatValue(int index, float v, std::string& out) override
+    {
+        char buf[32];
+        if (index == kFilterA)
+        {
+            // mirror DjFilter::SetControl so the readout matches what the filter does
+            const float ctrl = 0.5f + (v * 0.01f) * 0.35f;
+            float glp = 0.01f + ctrl * 2.f; if (glp > 0.90f) glp = 0.90f; if (glp < 0.f) glp = 0.f; glp = glp * glp * glp;
+            float ghp = ctrl * 1.9f - 1.f;  if (ghp > 1.f) ghp = 1.f;     if (ghp < 0.f) ghp = 0.f; ghp = ghp * ghp * ghp;
+            if (ghp > 1e-4f)
+                return hz(buf, "HP", -(kSampleRate / 6.2831853f) * logf(1.f - ghp), out);
+            if (glp < 0.728f)   // 0.729 = wide open; below that the LP is closing
+                return hz(buf, "LP", -(kSampleRate / 6.2831853f) * logf(1.f - glp), out);
+            out = "Flat";
+            return true;
+        }
+        if (index == kFilterB)
+        {
+            const float tv = v * 0.01f;
+            if (tv < -0.02f) return hz(buf, "LP", 12000.f * powf(100.f / 12000.f, -tv), out);
+            if (tv >  0.02f) return hz(buf, "HP", 20.f * powf(500.f, tv), out);
+            out = "Flat";
+            return true;
+        }
+        return false;
+    }
+
+private:
+    static bool hz(char* buf, const char* kind, float fc, std::string& out)
+    {
+        if (fc >= 1000.f) std::snprintf(buf, 32, "%s %.1f kHz", kind, (double)(fc / 1000.f));
+        else              std::snprintf(buf, 32, "%s %d Hz", kind, (int)(fc + 0.5f));
+        out = buf;
+        return true;
+    }
+
+    void destroyEngine()
+    {
+        if (!engine_) return;
+        free(engine_->del_mem);
+        free(engine_->del2_mem);
+        delete engine_;
+        engine_ = nullptr;
+    }
+
+    // Copy the host parameters into the engine; only re-derive coefficients (Apply) when something moved.
+    void pushParams(double bpm, bool force)
+    {
+        static const int kMap[][2] = {
+            {kTimeA, P_TIME}, {kFeedbackA, P_FEEDBACK}, {kLevelA, P_DELAY}, {kFilterA, P_FBFILTER}, {kResoA, P_FBRESO},
+            {kSat, P_SAT}, {kSyncA, P_SYNC}, {kSize, P_SIZE}, {kReverb, P_REVERB}, {kDrive, P_DRIVE}, {kWarble, P_WARBLE},
+            {kDegrade, P_DEGRADE}, {kDuck, P_DUCK}, {kMix, P_MIX}, {kNoise, P_NOISE}, {kNoiseTone, P_NOISEFILT},
+            {kNoiseMotion, P_NOISEMOD}, {kCrackle, P_CRACKLE}, {kPhzRate, P_PHZRATE}, {kPhzDepth, P_PHZDEPTH},
+            {kDamp, P_DAMP}, {kHipass, P_HIPASS}, {kDrift, P_DRIFT}, {kWidthA, P_WIDTH}, {kTimeB, P_TIME2},
+            {kFeedbackB, P_FEEDBACK2}, {kFilterB, P_TONE2}, {kLevelB, P_DELAY2}, {kSyncB, P_SYNC2}, {kWidthB, P_WIDTH2},
+            {kFlanger, P_FLANGER}};
+        bool changed = force;
+        for (const auto& m : kMap)
+        {
+            const float v = get(m[0]);
+            if (engine_->p[m[1]] != v) { engine_->p[m[1]] = v; changed = true; }
+        }
+        const int da = getInt(kDivA), db = getInt(kDivB);
+        if (engine_->div_a_ != da || engine_->div_b_ != db) { engine_->div_a_ = da; engine_->div_b_ = db; changed = true; }
+        const float b = bpm > 1.0 ? (float)bpm : 120.f;
+        if (engine_->bpm != b) { engine_->bpm = b; changed = true; }
+
+        // PANIC: turning the toggle on flushes every tail (the engine debounces and runs it on this thread)
+        const bool panic = getBool(kPanic);
+        if (panic && !panicLast_) engine_->flush_pending_ = 1;
+        panicLast_ = panic;
+
+        if (changed) engine_->Apply();
+    }
+
+    DubStation* engine_ = nullptr;
+    bool panicLast_ = false;
+};
+
+MPC_PLUGIN_ENTRY(DubStationPlugin)

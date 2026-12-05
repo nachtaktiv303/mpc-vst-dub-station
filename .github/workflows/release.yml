@@ -1,0 +1,36 @@
+name: Release
+
+# Build dub-station for both CPUs with the Akai MPC Plugin SDK and attach the zips to a DRAFT release in this repo.
+# Calls the reusable workflow in open-mpc/mpc-vst-plugins, pinned to one commit in both the uses:@ref and
+# tools_ref (docs/RELEASING.md "Releasing from CI"). Move the pin to the current main before each release.
+# After a run: install the draft's zip on a device and smoke-test it (RELEASING.md step 5), then publish
+# the draft, which creates the tag.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version for the zips and INSTALL.md, e.g. 1.1.0 (must match plugin.json)
+        type: string
+        required: true
+      dry_run:
+        description: Build and package only (zips as run artifacts), no draft release
+        type: boolean
+        default: true
+
+jobs:
+  release:
+    uses: open-mpc/mpc-vst-plugins/.github/workflows/vst-release.yml@cc3b0e575319f07e0b210dcc6e4e7f46ddeda515
+    permissions:
+      contents: write
+    with:
+      tools_ref: cc3b0e575319f07e0b210dcc6e4e7f46ddeda515
+      tag: dub-station-vst-v${{ inputs.version }}
+      version: ${{ inputs.version }}
+      sdk_project: .
+      plugin_id: dub-station
+      license: MIT
+      retire: "Lukas - VST - Dub Station"   # the folder name of 1.0 and older, so an install removes it
+      requires: MPC OS 3.10.1 or later
+      about: "Dub techno effect: dual tape delay, huge modulated reverb, tape grit, noise bed and panic kill."
+      dry_run: ${{ inputs.dry_run }}

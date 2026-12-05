@@ -1,0 +1,193 @@
+{
+  "kit": "lime",
+  "qlinkGroups": "rows",
+  "pages": [
+    {
+      "name": "DELAY A",
+      "controls": [
+        {
+          "param": "Sync A",
+          "widget": "switch",
+          "overlay": "knob"
+        },
+        {
+          "param": "Division A",
+          "widget": "knob",
+          "overlay": "knob",
+          "visibleWhen": {
+            "param": "Sync A",
+            "choice": "Sync"
+          }
+        },
+        {
+          "param": "Time A",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Sync A",
+            "choice": "Free"
+          }
+        },
+        {
+          "param": "Feedback A",
+          "widget": "knob"
+        },
+        {
+          "param": "Filter A",
+          "widget": "knob",
+          "polarity": "bipolar"
+        },
+        {
+          "param": "Resonance",
+          "widget": "knob"
+        },
+        {
+          "param": "Width A",
+          "widget": "knob"
+        },
+        {
+          "param": "Level A",
+          "widget": "fader"
+        }
+      ]
+    },
+    {
+      "name": "DELAY B",
+      "controls": [
+        {
+          "param": "Sync B",
+          "widget": "switch",
+          "overlay": "knob"
+        },
+        {
+          "param": "Division B",
+          "widget": "knob",
+          "overlay": "knob",
+          "visibleWhen": {
+            "param": "Sync B",
+            "choice": "Sync"
+          }
+        },
+        {
+          "param": "Time B",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Sync B",
+            "choice": "Free"
+          }
+        },
+        {
+          "param": "Feedback B",
+          "widget": "knob"
+        },
+        {
+          "param": "Filter B",
+          "widget": "knob",
+          "polarity": "bipolar"
+        },
+        {
+          "param": "Flanger",
+          "widget": "knob"
+        },
+        {
+          "param": "Width B",
+          "widget": "knob"
+        },
+        {
+          "param": "Level B",
+          "widget": "fader"
+        }
+      ]
+    },
+    {
+      "name": "SPACE",
+      "controls": [
+        {
+          "param": "Size",
+          "widget": "knob"
+        },
+        {
+          "param": "Amount",
+          "widget": "knob"
+        },
+        {
+          "param": "Damp",
+          "widget": "knob"
+        },
+        {
+          "param": "Hi-Pass",
+          "widget": "knob"
+        },
+        {
+          "param": "Drift",
+          "widget": "knob"
+        },
+        "empty",
+        "empty",
+        "empty",
+        {
+          "param": "Drive",
+          "widget": "knob"
+        },
+        {
+          "param": "Warble",
+          "widget": "knob"
+        },
+        {
+          "param": "Degrade",
+          "widget": "knob"
+        },
+        {
+          "param": "Saturation",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
+      "name": "AIR",
+      "controls": [
+        {
+          "param": "Noise",
+          "widget": "knob"
+        },
+        {
+          "param": "Noise Tone",
+          "widget": "knob"
+        },
+        {
+          "param": "Noise Motion",
+          "widget": "knob"
+        },
+        {
+          "param": "Crackle",
+          "widget": "knob"
+        },
+        {
+          "param": "Phaser Rate",
+          "widget": "knob"
+        },
+        {
+          "param": "Phaser Depth",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
+      "name": "OUT",
+      "controls": [
+        {
+          "param": "Ducking",
+          "widget": "knob"
+        },
+        {
+          "param": "Mix",
+          "widget": "fader"
+        },
+        {
+          "param": "Panic",
+          "widget": "switch",
+          "overlay": "knob"
+        }
+      ]
+    }
+  ]
+}

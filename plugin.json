@@ -1,0 +1,28 @@
+{
+  "name": "Dub Station",
+  "manufacturer": "nachtaktiv303",
+  "version": "1.1.0",
+  "format": "vst2",
+  "kind": "effect",
+  "uid": "DbSt",
+  "numInputs": 2,
+  "numOutputs": 2,
+  "category": "Effect",
+  "shortName": "Dub Stn",
+  "knobs": [
+    { "parameter": 18, "label": "Mix" },
+    { "parameter": 7,  "label": "Level A" },
+    { "parameter": 3,  "label": "Feedback" }
+  ],
+  "shiftKnobs": [
+    { "parameter": 21, "label": "Reverb" },
+    { "parameter": 25, "label": "Drive" },
+    { "parameter": 28, "label": "Noise" }
+  ],
+  "file32": "VST/dub-station-arm32.so",
+  "file64": "VST/dub-station-arm64.so",
+  "description": "Dub techno effect: dual tape delay, huge modulated reverb, tape grit, noise bed and panic kill.",
+  "author": "nachtaktiv303",
+  "url": "https://github.com/nachtaktiv303/mpc-vst-dub-station",
+  "license": "MIT"
+}

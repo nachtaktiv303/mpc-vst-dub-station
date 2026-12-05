@@ -2,14 +2,11 @@
 
 **Your one-stop effect plugin for dub techno. Not a clone, every bit its own.**
 
-A native VST2 insert effect for standalone Akai MPC / Force devices (MPC OS 3.x), built from scratch
+A native insert effect for standalone Akai MPC and Force devices (MPC OS 3.10.1 or later, Gen1 and Gen2), built from scratch
 for one job: turning any sound into deep, dubby, cavernous space. Dual tape delay, a huge modulated
-reverb, tape grit, an ambience bed and a panic kill, with a Roland Space-Echo–inspired touchscreen skin
-and Q-Links.
+reverb, tape grit, an ambience bed and a panic kill, with touchscreen pages and Q-Links.
+Version **1.1.0**, built with Akai's [MPC Plugin SDK](https://github.com/inmusic-software/mpc-plugin-builder-sdk).
 
-![Delay](preview_0.png)
-![Space / Tape](preview_1.png)
-![Air / Mod](preview_2.png)
 
 ## Features
 
@@ -28,25 +25,34 @@ and Q-Links.
 
 ## Install
 
-Download the `*-mpc-armv7.zip` from the [latest release](../../releases/latest), unzip it on the device
-and run the installer as root:
+Needs **MPC OS 3.10.1 or later**, with **Preferences > Enhancements (Beta) > Enable Enhancements** and
+**External Plugin Support** switched on.
 
-```sh
-sh install.sh
-```
+1. Download the zip from the [latest release](../../releases/latest) and unzip it.
+2. Copy the folder `nachtaktiv303 - VST - Dub Station` into a folder named exactly `VST2 Plugins` at the root
+   of a USB stick, SD card or the internal drive.
+3. The effect appears under **External Plugins** when you add an insert to a track.
 
-The device must be a modded, rooted MPC/Force (root access is needed to edit `MPC.settings`).
-`INSTALL.md` in the zip has the full scripted and manual steps, requirements, CPU figures and checksums.
-`uninstall.sh` removes it again.
+One folder serves every MPC: it holds a 32-bit build (MPC X, Live, Live II, One, Key, Force) and a 64-bit
+build (MPC Live III, XL and later). The MPC Sample runs it as a Knob FX (Mix, Level A, Feedback; with SHIFT:
+Reverb, Drive, Noise). Insert effects receive no MIDI on MPC OS.
+
+Delay A and B each have a Sync switch: *Free* uses the Time knob, *Sync* uses the Division knob (tempo from
+the host). **Panic** flushes every delay, reverb and feedback tail the moment you switch it on; switch it off
+again to re-arm it.
+
+Coming from 1.0 or older (community install into `MPC.settings`): projects saved with those versions do not
+load into 1.1, because the parameters were reorganised.
 
 ## Build it yourself
 
-Needs an [`mpc-vst-plugins`](https://github.com/sd88me/mpc-vst-plugins) checkout next to this repo and
-Docker:
-
 ```sh
-MPC_VST=../mpc-vst-plugins vst/build.sh
+git clone --recursive https://github.com/nachtaktiv303/mpc-vst-dub-station
+cd mpc-vst-dub-station
+python3 vendor/mpc-plugin-builder-sdk/tools/build.py .
 ```
+
+The build downloads the Zig cross compiler on first use and writes `build/nachtaktiv303 - VST - Dub Station/`.
 
 ## Credits & licensing
 
