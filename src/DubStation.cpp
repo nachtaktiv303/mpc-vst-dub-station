@@ -725,8 +725,8 @@ public:
     // Order and ids are frozen from here on; append new parameters at the end only.
     enum Params
     {
-        kTimeA, kDivA, kSyncA, kFeedbackA, kFilterA, kResoA, kWidthA, kLevelA,
-        kTimeB, kDivB, kSyncB, kFeedbackB, kFilterB, kFlanger, kWidthB, kLevelB,
+        kTimeA, kDivA, kFeedbackA, kFilterA, kResoA, kWidthA, kLevelA,
+        kTimeB, kDivB, kFeedbackB, kFilterB, kFlanger, kWidthB, kLevelB,
         kSat, kDuck, kMix, kPanic,
         kSize, kReverb, kDamp, kHipass, kDrift, kDrive, kWarble, kDegrade,
         kNoise, kNoiseTone, kNoiseMotion, kCrackle, kPhzRate, kPhzDepth,
@@ -750,24 +750,22 @@ public:
     DubStationPlugin() : mpc::Plugin(makeInfo())
     {
         using namespace mpc;
-        const std::vector<std::string> divs = {"1/16", "1/8", "1/8.", "1/4", "1/4.", "1/2", "1"};
+        const std::vector<std::string> divs = {"Free", "1/16", "1/8", "1/8.", "1/4", "1/4.", "1/2", "1"};
         addParam(logParam   ("timeA",     "Time A",       10.0f, 2000.0f, 1000.0f, "ms", 0));
-        addParam(choiceParam("divA",      "Division A",   divs, 3));
-        addParam(choiceParam("syncA",     "Sync A",       {"Free", "Sync"}, 1));
+        addParam(choiceParam("divA",      "Division A",   divs, 4));
         addParam(floatParam ("feedbackA", "Feedback A",   0.0f, 120.0f, 45.0f, "%", 0));
         addParam(floatParam ("fbfilter",  "Filter A",  -100.0f, 100.0f,  0.0f, "", 0));
         addParam(floatParam ("fbreso",    "Resonance",    0.0f, 100.0f, 20.0f, "%", 0));
         addParam(floatParam ("widthA",    "Width A",      0.0f, 100.0f, 100.0f, "%", 0));
         addParam(floatParam ("delayA",    "Level A",      0.0f, 100.0f, 75.0f, "%", 0));
         addParam(logParam   ("timeB",     "Time B",       10.0f, 2000.0f, 500.0f, "ms", 0));
-        addParam(choiceParam("divB",      "Division B",   divs, 1));
-        addParam(choiceParam("syncB",     "Sync B",       {"Free", "Sync"}, 1));
+        addParam(choiceParam("divB",      "Division B",   divs, 2));
         addParam(floatParam ("feedbackB", "Feedback B",   0.0f, 120.0f, 35.0f, "%", 0));
         addParam(floatParam ("tone2",     "Filter B",  -100.0f, 100.0f,  0.0f, "", 0));
         addParam(floatParam ("flanger",   "Flanger",      0.0f, 100.0f,  0.0f, "%", 0));
         addParam(floatParam ("widthB",    "Width B",      0.0f, 100.0f, 100.0f, "%", 0));
         addParam(floatParam ("delayB",    "Level B",      0.0f, 100.0f,  0.0f, "%", 0));
-        addParam(floatParam ("sat",       "Saturation",   0.0f, 100.0f,  0.0f, "%", 0));
+        addParam(floatParam ("sat",       "Dly Sat",      0.0f, 100.0f,  0.0f, "%", 0));
         addParam(floatParam ("duck",      "Ducking",      0.0f, 100.0f,  0.0f, "%", 0));
         addParam(floatParam ("mix",       "Mix",          0.0f, 100.0f, 50.0f, "%", 0));
         addParam(choiceParam("panic",     "Panic",        {"Off", "On"}, 0));
@@ -833,6 +831,14 @@ public:
                 outR[pos + i] = std::isfinite(r[i]) ? r[i] : 0.0f;
             }
         }
+
+        if (engine_->panic_changed_)    // the flash is over: release the Panic button and tell the host
+        {
+            engine_->panic_changed_ = 0;
+            set(kPanic, 0.0f);
+            panicLast_ = false;
+            notifyHostParameterChanged(kPanic);
+        }
     }
 
     // Value text for the two bipolar filters: the corner frequency instead of a bare number.
@@ -886,11 +892,11 @@ private:
     {
         static const int kMap[][2] = {
             {kTimeA, P_TIME}, {kFeedbackA, P_FEEDBACK}, {kLevelA, P_DELAY}, {kFilterA, P_FBFILTER}, {kResoA, P_FBRESO},
-            {kSat, P_SAT}, {kSyncA, P_SYNC}, {kSize, P_SIZE}, {kReverb, P_REVERB}, {kDrive, P_DRIVE}, {kWarble, P_WARBLE},
+            {kSat, P_SAT}, {kSize, P_SIZE}, {kReverb, P_REVERB}, {kDrive, P_DRIVE}, {kWarble, P_WARBLE},
             {kDegrade, P_DEGRADE}, {kDuck, P_DUCK}, {kMix, P_MIX}, {kNoise, P_NOISE}, {kNoiseTone, P_NOISEFILT},
             {kNoiseMotion, P_NOISEMOD}, {kCrackle, P_CRACKLE}, {kPhzRate, P_PHZRATE}, {kPhzDepth, P_PHZDEPTH},
             {kDamp, P_DAMP}, {kHipass, P_HIPASS}, {kDrift, P_DRIFT}, {kWidthA, P_WIDTH}, {kTimeB, P_TIME2},
-            {kFeedbackB, P_FEEDBACK2}, {kFilterB, P_TONE2}, {kLevelB, P_DELAY2}, {kSyncB, P_SYNC2}, {kWidthB, P_WIDTH2},
+            {kFeedbackB, P_FEEDBACK2}, {kFilterB, P_TONE2}, {kLevelB, P_DELAY2}, {kWidthB, P_WIDTH2},
             {kFlanger, P_FLANGER}};
         bool changed = force;
         for (const auto& m : kMap)
@@ -898,14 +904,25 @@ private:
             const float v = get(m[0]);
             if (engine_->p[m[1]] != v) { engine_->p[m[1]] = v; changed = true; }
         }
-        const int da = getInt(kDivA), db = getInt(kDivB);
-        if (engine_->div_a_ != da || engine_->div_b_ != db) { engine_->div_a_ = da; engine_->div_b_ = db; changed = true; }
+        // One selector per delay: entry 0 is "Free" (the Time knob), entries 1..7 are tempo divisions.
+        const auto division = [&](int param, int sync, int& div) {
+            const int sel = getInt(param);
+            const float synced = sel > 0 ? 1.f : 0.f;
+            if (engine_->p[sync] != synced) { engine_->p[sync] = synced; changed = true; }
+            if (sel > 0 && div != sel - 1) { div = sel - 1; changed = true; }
+        };
+        division(kDivA, P_SYNC, engine_->div_a_);
+        division(kDivB, P_SYNC2, engine_->div_b_);
         const float b = bpm > 1.0 ? (float)bpm : 120.f;
         if (engine_->bpm != b) { engine_->bpm = b; changed = true; }
 
         // PANIC: turning the toggle on flushes every tail (the engine debounces and runs it on this thread)
         const bool panic = getBool(kPanic);
-        if (panic && !panicLast_) engine_->flush_pending_ = 1;
+        if (panic && !panicLast_)
+        {
+            engine_->flush_pending_ = 1;
+            engine_->panic_flash_frames_ = (int)(0.4f * 44100.f);   // the button drops back by itself after this
+        }
         panicLast_ = panic;
 
         if (changed) engine_->Apply();

@@ -1,0 +1,106 @@
+{
+  "colours": {
+    "page": "ff2d4a30",
+    "panel_line": "ff6b756d",
+    "title": "ffb4bab4",
+    "name": "ffe6ece4",
+    "small": "ffaebcb0",
+    "value": "ffbcd0bf",
+    "seg_on": "ff4fae6c",
+    "seg_off": "ff1c2620",
+    "seg_on_line": "ff9be3b0",
+    "seg_off_line": "ff39463e",
+    "seg_on_text": "ff06210f",
+    "seg_off_text": "ff9aa89d",
+    "box_fill": "ff0a0f0c",
+    "box_line": "ff6b756d",
+    "box_arrow": "ff9be3b0",
+    "fader_slot": "ff6e7d72",
+    "focus_bg": "26ffffff",
+    "focus_line": "ff9be3b0"
+  },
+  "knobFilm": {
+    "file": "skin-art/moog_knob.png",
+    "frame": 112,
+    "frames": 100,
+    "size": 66
+  },
+  "toggle": {
+    "on": "skin-art/panic_on.png",
+    "off": "skin-art/panic_off.png",
+    "size": [
+      184,
+      71
+    ]
+  },
+  "grunge": "skin-art/grunge.png",
+  "grungeAlpha": 0.12,
+  "rails": true,
+  "brand": "Dub Station - by nachtaktiv",
+  "pages": {
+    "DELAY": [
+      {
+        "title": "Delay A",
+        "rows": [
+          0,
+          1
+        ],
+        "style": "divider"
+      },
+      {
+        "title": "Delay B",
+        "rows": [
+          2,
+          3
+        ],
+        "style": "divider"
+      }
+    ],
+    "SPACE": [
+      {
+        "title": "Space",
+        "rows": [
+          0,
+          1
+        ],
+        "style": "divider"
+      }
+    ],
+    "TEX/OUT": [
+      {
+        "title": "Texture",
+        "rows": [
+          0
+        ],
+        "style": "divider"
+      },
+      {
+        "title": "Phaser",
+        "rows": [
+          1
+        ],
+        "style": "divider"
+      },
+      {
+        "title": "Tape",
+        "rows": [
+          2
+        ],
+        "style": "divider"
+      },
+      {
+        "title": "Output",
+        "rows": [
+          3
+        ],
+        "style": "divider"
+      }
+    ]
+  },
+  "screws": true,
+  "titleSize": 22,
+  "narrow": [
+    "Division A",
+    "Division B"
+  ]
+}

@@ -37,9 +37,8 @@ One folder serves every MPC: it holds a 32-bit build (MPC X, Live, Live II, One,
 build (MPC Live III, XL and later). The MPC Sample runs it as a Knob FX (Mix, Level A, Feedback; with SHIFT:
 Reverb, Drive, Noise). Insert effects receive no MIDI on MPC OS.
 
-Delay A and B each have a Sync switch: *Free* uses the Time knob, *Sync* uses the Division knob (tempo from
-the host). **Panic** flushes every delay, reverb and feedback tail the moment you switch it on; switch it off
-again to re-arm it.
+Delay A and B each have one Division selector: *Free* uses the Time knob, any note value follows the host tempo.
+**Panic** flushes every delay, reverb and feedback tail the moment you tap it, and the button drops back by itself.
 
 Coming from 1.0 or older (community install into `MPC.settings`): projects saved with those versions do not
 load into 1.1, because the parameters were reorganised.
