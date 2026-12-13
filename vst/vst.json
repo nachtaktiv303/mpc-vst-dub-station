@@ -1,0 +1,19 @@
+{
+  "name": "Dub Station",
+  "vendor": "nachtaktiv303",
+  "uid": "DbSt",
+  "version": 1200,
+  "so": "dub_station.so",
+  "effect": true,
+  "targets": ["armv7", "aarch64"],
+  "skin_post": "skin_post.py",
+  "art": "html",
+  "params": "params.json",
+  "layout": "layout.conf",
+  "build": {
+    "root": "..",
+    "sources": ["src/engine.cpp"],
+    "cflags": ["-Isrc", "-DHAS_LFO_BPM=1"],
+    "libs": ["-lm"]
+  }
+}
