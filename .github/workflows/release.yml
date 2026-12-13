@@ -30,7 +30,7 @@ jobs:
       vst_dir: vst
       build: vst/build.sh
       host_test: '"$MPC_VST/tools/test_port.sh" vst/vst.json'
-      about: "Dub-techno insert effect: two tape delays, a huge modulated reverb, tape grit, an ambience bed, phaser, ducking and a panic kill, with a Space-Echo-inspired touchscreen skin and Q-Links."
+      about: "Dub-techno insert effect: two tape delays, a huge modulated reverb, tape grit, an ambience bed, phaser, ducking and a panic kill, with a Space-Echo-inspired skin."
       plugin_id: dub-station
       license: MIT
       dry_run: ${{ inputs.dry_run }}

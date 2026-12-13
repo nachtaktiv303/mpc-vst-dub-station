@@ -1,6 +1,6 @@
 # Classic line (1.2.x): the original skin and engine, now with a Gen2 build
 
-The SDK port (Akai's MPC Plugin SDK, 1.1.0) lives on the branch `sdk-port`; it was never published. This line keeps the original
+This line keeps the original
 open-mpc wrapper build and look and adds an aarch64 build for Gen2 (`targets` in `vst/vst.json`).
 
 - Source: tag `dub-station-vst-v1.0.2` plus: Gen2 target, version 1.2, vendor `nachtaktiv303` everywhere (the old "Lukas" was a
@@ -15,5 +15,5 @@ open-mpc wrapper build and look and adds an aarch64 build for Gen2 (`targets` in
   Pin = `d976bbbfc191c0bd701f7130f615f72c2923b6dc` (`.github/workflows/release.yml`); push that branch before running the workflow.
 - Gen2: checked on an MPC Live III (MPC OS 3.10.1) with a local aarch64 build (zig, no Docker) of the 1.0.2 sources. The art edits
   (REVERB, sub-headings, tab name) were first painted onto the 1.0.2 skin images and verified on the device; in the source they are
-  SVG/layout changes that only the CI render will show. Compare the dry-run preview with `screenshots/` before releasing.
+  SVG/layout changes that only the CI render will show. The dry-run previews matched `screenshots/`.
 - Stop the MPC program before replacing a loaded `.so` on the device (overwriting it in place crashes MPC with SIGBUS).

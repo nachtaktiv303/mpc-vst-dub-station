@@ -4,8 +4,7 @@
 
 A native VST2 insert effect for standalone Akai MPC / Force devices (MPC OS 3.x), built from scratch
 for one job: turning any sound into deep, dubby, cavernous space. Dual tape delay, a huge modulated
-reverb, tape grit, an ambience bed and a panic kill, with a Roland Space-Echo–inspired touchscreen skin
-and Q-Links.
+reverb, tape grit, an ambience bed and a panic kill, with a Roland Space-Echo–inspired skin.
 
 ![Delay](screenshots/dub-station_p1.png)
 ![Reverb / Tape](screenshots/dub-station_p2.png)
@@ -25,7 +24,7 @@ and Q-Links.
   even between hits.
 - **Phaser** on the echoes only (the reverb stays clean), **ducking** to keep the dry signal clear, a global **mix**, and a **Panic**
   button that instantly flushes every delay/reverb/feedback tail.
-- **Space-Echo–inspired interface**, three pages (DELAY, SPACE / TAPE, AMB / PHA), Q-Links in screen-row order.
+- **Space-Echo–inspired interface**, three pages (DELAY, SPACE / TAPE, AMB / PHA).
 
 ## Install
 
