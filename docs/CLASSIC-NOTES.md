@@ -12,7 +12,7 @@ open-mpc wrapper build and look and adds an aarch64 build for Gen2 (`targets` in
   (the dry path stays clean); the phaser runs on the summed echoes only.
 - Wrapper: `nachtaktiv303/mpc-vst-plugins`, branch `classic-wrapper-fix` = open-mpc `10ffa294` plus one commit that reports the
   value a Q-Link nudge settled on back to the host (option and whole-number params; Panic and both SYNC switches included).
-  Pin = `62f08a4021f271b4cf97ae1ad31bdf2ce44a0f04` (`.github/workflows/release.yml`); push that branch before running the workflow.
+  Pin = `d976bbbfc191c0bd701f7130f615f72c2923b6dc` (`.github/workflows/release.yml`); push that branch before running the workflow.
 - Gen2: checked on an MPC Live III (MPC OS 3.10.1) with a local aarch64 build (zig, no Docker) of the 1.0.2 sources. The art edits
   (REVERB, sub-headings, tab name) were first painted onto the 1.0.2 skin images and verified on the device; in the source they are
   SVG/layout changes that only the CI render will show. Compare the dry-run preview with `screenshots/` before releasing.
