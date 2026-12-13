@@ -5,8 +5,8 @@ open-mpc wrapper build and look and adds an aarch64 build for Gen2 (`targets` in
 
 - Source: tag `dub-station-vst-v1.0.2` plus: Gen2 target, version 1.2, vendor `nachtaktiv303` everywhere (the old "Lukas" was a
   leftover), release workflow, screenshots.
-- Skin changes since 1.0.2: tab `AIR / MOD` is now `AMB / PHA`; headings say what each section acts on (REVERB; TAPE "colours the
-  whole wet signal: echoes and reverb"; PHASER "on the echoes only, the reverb stays clean"; art/sub_*.svg); Q-Link pages follow the
+- Skin changes since 1.0.2: tab `AIR / MOD` is now `AMB / PHA`; headings say what each section acts on (REVERB; TAPE "colours everything wet
+  (direct, echoes, reverb; the dry signal stays clean)"; PHASER "on the echoes only, the reverb stays clean"; art/sub_*.svg); Q-Link pages follow the
   screen rows in control order, SYNC first (`vst/skin_post.py`). Delay B's SYNC has no Q-Link (16 slots).
 - Why those headings: in `src/engine.cpp` drive, warble and degrade colour the source that feeds both the delay and the reverb send
   (the dry path stays clean); the phaser runs on the summed echoes only.

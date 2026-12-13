@@ -1,3 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 24">
-  <text x="0" y="17" font-family="Liberation Sans Narrow, sans-serif" font-weight="400" font-size="15" letter-spacing="1" fill="#cdd4cd">colours the whole wet signal: echoes and reverb</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 44">
+  <text x="0" y="17" font-family="Liberation Sans Narrow, sans-serif" font-weight="400" font-size="15" letter-spacing="1" fill="#cdd4cd">colours everything wet: direct, echoes, reverb</text>
+  <text x="0" y="37" font-family="Liberation Sans Narrow, sans-serif" font-weight="400" font-size="15" letter-spacing="1" fill="#cdd4cd">(the dry signal stays clean)</text>
 </svg>
