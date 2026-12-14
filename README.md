@@ -1,5 +1,7 @@
 # Dub Station
 
+![Dub Station](screenshots/dub-station_title.png)
+
 **Your one-stop effect plugin for dub techno. Not a clone, every bit its own.**
 
 A native VST2 insert effect for standalone Akai MPC / Force devices (MPC OS 3.x), built from scratch
